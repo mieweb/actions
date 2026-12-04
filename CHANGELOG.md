@@ -1,5 +1,18 @@
 # Changelog
 
+## Unreleased
+
+### Fixed
+
+- `sign-archive-upload-ios` — a TestFlight upload on Xcode 27.2 no longer fails
+  the job after altool reports `UPLOAD SUCCEEDED with no errors`. altool also
+  prints `ERROR: … Failed to create URL for 'CDUploaderStateInfoResumeFilePath'`
+  during its cleanup, and fastlane 2.233.0 counted that line as an upload error.
+  Fastlane is now 2.242.0, which ignores altool's `ERROR:` lines when the output
+  says the upload succeeded (fastlane/fastlane#30196, in 2.240.0). A failed
+  upload (`UPLOAD FAILED`) still fails the job. Fastlane 2.242.0's dependencies
+  need Ruby 3.3 or newer; the `ruby_version` default stays `3.4`. (#26)
+
 ## v2.5.0
 
 ### Added
