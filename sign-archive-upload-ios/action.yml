@@ -100,7 +100,7 @@ inputs:
 
   # ── Ruby setup ────────────────────────────────────────────────────────────
   ruby_version:
-    description: "Ruby version for Fastlane"
+    description: "Ruby version for Fastlane (3.3 or newer)"
     required: false
     default: "3.4"
   setup_ruby:

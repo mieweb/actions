@@ -229,7 +229,7 @@ Supports three code-signing strategies.
 | `run_pod_install` | | `false` | Run `pod install` before Fastlane (set `true` for Cordova) |
 | `upload_to_testflight` | | `true` | Upload IPA to TestFlight. Set `false` to stop after producing a signed IPA (no upload). |
 | `output_directory` | | `${{ github.workspace }}/ios-ipa` | Where the signed IPA and dSYM zip are written |
-| `ruby_version` | | `3.4` | Ruby version for Fastlane |
+| `ruby_version` | | `3.4` | Ruby version for Fastlane (3.3 or newer) |
 
 #### Outputs
 
