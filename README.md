@@ -118,7 +118,7 @@ Xcode, installs Node.js and Meteor, and installs dependencies with
 ```yaml
 - uses: mieweb/actions/prepare-meteor-cordova-env@v2
   with:
-    xcode_path:      /Applications/Xcode_26.app  # optional, default
+    xcode_path:      /Applications/Xcode_27.2.app  # optional, default
     node_version:    "20"                        # optional, default
     setup_pnpm:      "false"                     # optional: install pnpm from package.json `packageManager`
     install_command: meteor npm install          # optional, default
@@ -134,7 +134,7 @@ optional pre-build hook.
 ```yaml
 - uses: mieweb/actions/prepare-expo-env@v2
   with:
-    xcode_path:        /Applications/Xcode_26.app  # optional, default
+    xcode_path:        /Applications/Xcode_27.2.app  # optional, default
     node_version:      "20"                        # optional, default
     package_manager:   npm                         # optional: npm | yarn | pnpm
     working_directory: .                           # optional: path to package.json
@@ -348,9 +348,9 @@ up but before `meteor build`. Use it for any project-specific setup
 |---|---|---|---|
 | `app_identifier` | **yes** | — | Bundle ID (e.g. `org.mieweb.os.dev`) |
 | `meteor_server` | **yes** | — | Meteor DDP server URL |
-| `xcode_path` | | `/Applications/Xcode_26.app` | Absolute path to Xcode.app |
+| `xcode_path` | | `/Applications/Xcode_27.2.app` | Absolute path to Xcode.app |
 | `node_version` | | `20` | Node.js version |
-| `runner` | | `macos-latest` | Runner label for the build job |
+| `runner` | | `xcode-27` | Runner label for the build job |
 | `setup_pnpm` | | `false` | Install pnpm (version from `packageManager` in `package.json`) |
 | `install_command` | | `meteor npm install` | Command that installs dependencies |
 | `pre_build_script` | | — | Inline bash to run before `meteor build` |
@@ -426,8 +426,9 @@ working directory is `working_directory` (defaults to repo root).
 | Input | Required | Default | Description |
 |---|---|---|---|
 | `app_identifier` | **yes** | — | Bundle ID (must match `app.json` / Info.plist) |
-| `xcode_path` | | `/Applications/Xcode_26.app` | Absolute path to Xcode.app |
+| `xcode_path` | | `/Applications/Xcode_27.2.app` | Absolute path to Xcode.app |
 | `node_version` | | `20` | Node.js version |
+| `runner` | | `xcode-27` | Runner label for the build job |
 | `package_manager` | | `npm` | `npm` \| `yarn` \| `pnpm` |
 | `working_directory` | | `.` | Path to the Expo project (where `package.json` lives) |
 | `pre_build_script` | | — | Inline bash to run before `expo prebuild`, executed from `working_directory` |
@@ -529,8 +530,8 @@ jobs:
 | `mobile_settings` | | — | Settings JSON passed to `meteor build --mobile-settings` |
 | `pre_build_script` | | — | Inline bash to run before `meteor build` |
 | `ios_app_identifier` | if building iOS | — | iOS bundle ID |
-| `xcode_path` | | `/Applications/Xcode_26.app` | Absolute path to Xcode.app |
-| `ios_runner` | | `macos-latest` | Runner label for the iOS job |
+| `xcode_path` | | `/Applications/Xcode_27.2.app` | Absolute path to Xcode.app |
+| `ios_runner` | | `xcode-27` | Runner label for the iOS job |
 | `ios_signing_mode` | | `match` | iOS `match`, `secrets`, or `cert-api` |
 | `upload_to_testflight` | | `true` | Upload IPA to TestFlight |
 | `ios_artifact_name` | | `ios-ipa` | Artifact name for the IPA + dSYM |
@@ -588,7 +589,12 @@ a different cert or profile.
 - **Xcode must be selected before calling the `sign-archive-upload-ios` action
   directly.** The `build-ios-from-meteor.yml` / `build-ios-from-expo.yml`
   workflows and the `prepare-meteor-cordova-env` / `prepare-expo-env` actions
-  handle this automatically.
+  handle this automatically. If the requested `xcode_path` is missing, they
+  fall back to the newest stable Xcode with the same major version, then to the
+  newest stable Xcode on the runner (with a warning).
+- **iOS builds default to the `xcode-27` runner image.** Apple requires the
+  iOS 27 SDK for App Store Connect uploads from April 2027, and `macos-latest`
+  does not include Xcode 27. The image is Apple Silicon only.
 - **The `.xcworkspace` must already exist.** Build your native project (e.g.
   `meteor build`, `expo prebuild`) before invoking the
   `sign-archive-upload-ios` action directly.

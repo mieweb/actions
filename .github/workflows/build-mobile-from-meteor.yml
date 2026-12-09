@@ -93,12 +93,12 @@ on:
         description: "Absolute path to Xcode.app"
         required: false
         type: string
-        default: "/Applications/Xcode_26.app"
+        default: "/Applications/Xcode_27.2.app"
       ios_runner:
-        description: "Runner label for the iOS build job"
+        description: "Runner label for the iOS build job. The default xcode-27 image ships the Xcode 27 toolchain (iOS 27 SDK)."
         required: false
         type: string
-        default: "macos-latest"
+        default: "xcode-27"
       ios_signing_mode:
         description: "iOS signing: 'match', 'secrets', or 'cert-api'"
         required: false

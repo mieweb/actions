@@ -40,12 +40,17 @@ on:
         description: "Absolute path to Xcode.app"
         required: false
         type: string
-        default: "/Applications/Xcode_26.app"
+        default: "/Applications/Xcode_27.2.app"
       node_version:
         description: "Node.js version"
         required: false
         type: string
         default: "20"
+      runner:
+        description: "Runner label for the macOS build job. The default xcode-27 image ships the Xcode 27 toolchain (iOS 27 SDK)."
+        required: false
+        type: string
+        default: "xcode-27"
       package_manager:
         description: "Package manager: npm, yarn, or pnpm"
         required: false
@@ -80,7 +85,7 @@ on:
 
 jobs:
   build:
-    runs-on: macos-latest
+    runs-on: ${{ inputs.runner }}
     steps:
       # ── 1. Checkout, Xcode, Node, JS deps ──────────────────────────────
       - name: Setup Expo environment
