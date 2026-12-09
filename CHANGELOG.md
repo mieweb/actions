@@ -22,6 +22,12 @@
 
 ### Fixed
 
+- `sign-archive-upload-ios` — archiving on Xcode 27 no longer fails with
+  "The iOS deployment target 'IPHONEOS_DEPLOYMENT_TARGET' is set to 12.0, but
+  the range of supported deployment target versions is 15.0 to 27.2.x". Xcode
+  27 rejects targets below iOS 15, and many pods (Firebase, GoogleSignIn,
+  AppAuth, …) still declare 9.0–13.0. Before `gym`, every Pods target below the
+  app's lowest deployment target is raised to it.
 - `sign-archive-upload-ios` — a TestFlight upload on Xcode 27.2 no longer fails
   the job after altool reports `UPLOAD SUCCEEDED with no errors`. altool also
   prints `ERROR: … Failed to create URL for 'CDUploaderStateInfoResumeFilePath'`

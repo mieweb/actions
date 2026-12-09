@@ -1,10 +1,6 @@
 default_platform(:ios)
 
-# Gives each target the profile for its own bundle ID. With app extensions (a
-# broadcast or share extension, a widget) one global PROVISIONING_PROFILE_SPECIFIER
-# would hand the app's profile to targets with other bundle IDs and the archive
-# would fail, so the profiles are written into the project per target instead.
-def assign_profiles_per_target(workspace_path, profiles, team_id)
+def workspace_project_paths(workspace_path)
   require "xcodeproj"
   # The projects the workspace itself lists (the app's project, Pods, any other
   # referenced project), not whatever .xcodeproj happens to sit next to it.
@@ -13,6 +9,51 @@ def assign_profiles_per_target(workspace_path, profiles, team_id)
     .map { |ref| ref.absolute_path(workspace_dir) }
     .select { |path| path.end_with?(".xcodeproj") && File.directory?(path) }
   UI.user_error!("#{workspace_path} lists no .xcodeproj") if project_paths.empty?
+  project_paths
+end
+
+# Xcode 27 rejects targets whose IPHONEOS_DEPLOYMENT_TARGET is below 15.0, and
+# many pods (Firebase, GoogleSignIn, AppAuth, …) still declare 9.0–13.0. A pod
+# never needs to target an older iOS than the app embedding it, so raise every
+# Pods target to the lowest deployment target among the app's targets (the
+# usual Podfile post_install fix, applied here because Cordova/Expo generate
+# the Podfile).
+def raise_pod_deployment_targets(workspace_path)
+  require "xcodeproj"
+  pods_path, app_paths = workspace_project_paths(workspace_path)
+    .partition { |path| File.basename(path) == "Pods.xcodeproj" }
+  return if pods_path.empty?
+
+  app_floor = app_paths.flat_map do |path|
+    project = Xcodeproj::Project.open(path)
+    project.native_targets.flat_map do |target|
+      target.build_configurations.map do |config|
+        config.resolve_build_setting("IPHONEOS_DEPLOYMENT_TARGET", target).to_s.delete('"')
+      end
+    end
+  end.reject(&:empty?).map { |version| Gem::Version.new(version) }.min
+  return UI.important("No app IPHONEOS_DEPLOYMENT_TARGET found; leaving pods unchanged") unless app_floor
+
+  pods = Xcodeproj::Project.open(pods_path.first)
+  raised = []
+  (pods.build_configurations + pods.targets.flat_map(&:build_configurations)).each do |config|
+    current = config.build_settings["IPHONEOS_DEPLOYMENT_TARGET"]
+    next if current.nil? || Gem::Version.new(current) >= app_floor
+    config.build_settings["IPHONEOS_DEPLOYMENT_TARGET"] = app_floor.to_s
+    raised << config
+  end
+  return if raised.empty?
+  pods.save
+  UI.message("Raised IPHONEOS_DEPLOYMENT_TARGET to #{app_floor} in #{raised.size} Pods build configurations")
+end
+
+# Gives each target the profile for its own bundle ID. With app extensions (a
+# broadcast or share extension, a widget) one global PROVISIONING_PROFILE_SPECIFIER
+# would hand the app's profile to targets with other bundle IDs and the archive
+# would fail, so the profiles are written into the project per target instead.
+def assign_profiles_per_target(workspace_path, profiles, team_id)
+  require "xcodeproj"
+  project_paths = workspace_project_paths(workspace_path)
 
   signed = []
   project_paths.each do |project_path|
@@ -114,6 +155,8 @@ platform :ios do
     # ── Resolve workspace path (relative to app checkout, not action dir) ──
     ws_path = ENV.fetch("WORKSPACE_PATH")
     ws_path = File.join(ENV.fetch("GITHUB_WORKSPACE"), ws_path) unless ws_path.start_with?("/")
+
+    raise_pod_deployment_targets(ws_path)
 
     # ── Build xcargs ────────────────────────────────────────────────────────
     xcargs_parts = [
