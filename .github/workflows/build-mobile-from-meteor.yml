@@ -227,7 +227,7 @@ on:
 jobs:
   ios:
     if: inputs.platforms == 'ios' || inputs.platforms == 'both'
-    uses: mieweb/actions/.github/workflows/build-ios-from-meteor.yml@feat/xcode-27-default
+    uses: mieweb/actions/.github/workflows/build-ios-from-meteor.yml@v2
     secrets: inherit
     with:
       app_identifier:       ${{ inputs.ios_app_identifier }}
