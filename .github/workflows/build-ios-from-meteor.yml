@@ -106,7 +106,7 @@ jobs:
     steps:
       # ── 1. Checkout, Xcode, Node, Meteor ──────────────────────────────────
       - name: Setup Meteor environment
-        uses: mieweb/actions/prepare-meteor-cordova-env@v2
+        uses: mieweb/actions/prepare-meteor-cordova-env@feat/xcode-27-default
         with:
           xcode_path:   ${{ inputs.xcode_path }}
           node_version: ${{ inputs.node_version }}
@@ -155,7 +155,7 @@ jobs:
 
       # ── 4. Fastlane: pod install + sign + archive + upload ───────────────
       - name: Build & upload iOS to TestFlight
-        uses: mieweb/actions/sign-archive-upload-ios@v2
+        uses: mieweb/actions/sign-archive-upload-ios@feat/xcode-27-default
         with:
           app_identifier:              ${{ inputs.app_identifier }}
           apple_team_id:               ${{ secrets.APPLE_TEAM_ID }}
