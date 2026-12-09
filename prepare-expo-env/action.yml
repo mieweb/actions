@@ -7,7 +7,7 @@ inputs:
   xcode_path:
     description: "Absolute path to Xcode.app"
     required: false
-    default: "/Applications/Xcode_26.app"
+    default: "/Applications/Xcode_27.2.app"
   node_version:
     description: "Node.js version"
     required: false
@@ -33,16 +33,40 @@ runs:
         XCODE_PATH: ${{ inputs.xcode_path }}
       run: |
         # Use the requested Xcode if it exists; otherwise fall back to the
-        # latest Xcode 26.x, then to the newest stable Xcode on the runner.
+        # newest stable Xcode with the same major version, then to the newest
+        # stable Xcode on the runner.
+        # Prints "<major> <minor> <patch> <path>" for each stable
+        # /Applications/Xcode_<version>.app, sorted by version. Names with
+        # letters (beta, RC, …) are skipped.
+        list_stable_xcodes() {
+          for app in /Applications/Xcode_*.app; do
+            [ -d "$app/Contents/Developer" ] || continue
+            version=$(basename "$app" .app)
+            version=${version#Xcode_}
+            case "$version" in ''|*[!0-9.]*) continue ;; esac
+            IFS=. read -r major minor patch _ <<< "$version"
+            echo "${major:-0} ${minor:-0} ${patch:-0} $app"
+          done | sort -k1,1n -k2,2n -k3,3n
+        }
+
+        SELECTED=""
         if [ -d "$XCODE_PATH/Contents/Developer" ]; then
           SELECTED="$XCODE_PATH"
         else
-          echo "Requested Xcode not found at $XCODE_PATH — falling back."
-          SELECTED=$(ls -td /Applications/Xcode_26*.app 2>/dev/null | head -n 1 || true)
-          if [ -z "$SELECTED" ]; then
-            SELECTED=$(ls -td /Applications/Xcode*.app \
-              | grep -v -i -E '(beta|rc|gm|seed|preview)' | head -n 1)
+          echo "::warning::Requested Xcode not found at $XCODE_PATH — falling back."
+          MAJOR=$(basename "$XCODE_PATH" .app | sed -nE 's/^Xcode_([0-9]+).*/\1/p')
+          if [ -n "$MAJOR" ]; then
+            # awk (not grep) so zero matches doesn't abort under `bash -e -o pipefail`.
+            SELECTED=$(list_stable_xcodes | awk -v major="$MAJOR" '$1 == major' | tail -n 1 | cut -d' ' -f4-)
           fi
+          if [ -z "$SELECTED" ]; then
+            SELECTED=$(list_stable_xcodes | tail -n 1 | cut -d' ' -f4-)
+            echo "::warning::No Xcode ${MAJOR:-?}.x on this runner; using $SELECTED. Set the runner to an image that ships the requested Xcode (e.g. xcode-27)."
+          fi
+        fi
+        if [ -z "$SELECTED" ]; then
+          echo "::error::No usable Xcode found under /Applications."
+          exit 1
         fi
         echo "Selected Xcode: $SELECTED"
         sudo xcode-select -s "$SELECTED/Contents/Developer"

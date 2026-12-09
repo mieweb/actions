@@ -1,10 +1,6 @@
 default_platform(:ios)
 
-# Gives each target the profile for its own bundle ID. With app extensions (a
-# broadcast or share extension, a widget) one global PROVISIONING_PROFILE_SPECIFIER
-# would hand the app's profile to targets with other bundle IDs and the archive
-# would fail, so the profiles are written into the project per target instead.
-def assign_profiles_per_target(workspace_path, profiles, team_id)
+def workspace_project_paths(workspace_path)
   require "xcodeproj"
   # The projects the workspace itself lists (the app's project, Pods, any other
   # referenced project), not whatever .xcodeproj happens to sit next to it.
@@ -13,6 +9,62 @@ def assign_profiles_per_target(workspace_path, profiles, team_id)
     .map { |ref| ref.absolute_path(workspace_dir) }
     .select { |path| path.end_with?(".xcodeproj") && File.directory?(path) }
   UI.user_error!("#{workspace_path} lists no .xcodeproj") if project_paths.empty?
+  project_paths
+end
+
+# Xcode 27 rejects targets whose IPHONEOS_DEPLOYMENT_TARGET is below 15.0, but
+# dependencies still declare older ones: pods (Firebase, GoogleSignIn, AppAuth,
+# … at 9.0–13.0) and Cordova's CordovaLib subproject (11.0). A dependency never
+# needs to target an older iOS than the app embedding it, so raise every
+# target below the app's lowest deployment target to it (the usual Podfile
+# post_install fix, applied here because Cordova/Expo generate the projects).
+APP_PRODUCT_TYPES = [
+  "com.apple.product-type.application",
+  "com.apple.product-type.app-extension"
+].freeze
+
+def raise_dependency_deployment_targets(workspace_path)
+  require "xcodeproj"
+  # Workspace projects plus subprojects they reference (e.g. CordovaLib).
+  pending = workspace_project_paths(workspace_path)
+  projects = {}
+  until pending.empty?
+    path = File.expand_path(pending.shift)
+    next if projects.key?(path) || !File.directory?(path)
+    project = Xcodeproj::Project.open(path)
+    projects[path] = project
+    pending.concat(project.files.map { |file| file.real_path.to_s }.select { |sub| sub.end_with?(".xcodeproj") })
+  end
+
+  app_floor = projects.values.flat_map(&:native_targets)
+    .select { |target| APP_PRODUCT_TYPES.include?(target.product_type) }
+    .flat_map do |target|
+      target.build_configurations.map do |config|
+        config.resolve_build_setting("IPHONEOS_DEPLOYMENT_TARGET", target).to_s.delete('"')
+      end
+    end
+    .reject(&:empty?).map { |version| Gem::Version.new(version) }.min
+  return UI.important("No app IPHONEOS_DEPLOYMENT_TARGET found; leaving dependencies unchanged") unless app_floor
+
+  projects.each do |path, project|
+    raised = (project.build_configurations + project.targets.flat_map(&:build_configurations)).select do |config|
+      current = config.build_settings["IPHONEOS_DEPLOYMENT_TARGET"]
+      next false if current.nil? || Gem::Version.new(current) >= app_floor
+      config.build_settings["IPHONEOS_DEPLOYMENT_TARGET"] = app_floor.to_s
+    end
+    next if raised.empty?
+    project.save
+    UI.message("Raised IPHONEOS_DEPLOYMENT_TARGET to #{app_floor} in #{raised.size} build configurations of #{File.basename(path)}")
+  end
+end
+
+# Gives each target the profile for its own bundle ID. With app extensions (a
+# broadcast or share extension, a widget) one global PROVISIONING_PROFILE_SPECIFIER
+# would hand the app's profile to targets with other bundle IDs and the archive
+# would fail, so the profiles are written into the project per target instead.
+def assign_profiles_per_target(workspace_path, profiles, team_id)
+  require "xcodeproj"
+  project_paths = workspace_project_paths(workspace_path)
 
   signed = []
   project_paths.each do |project_path|
@@ -114,6 +166,8 @@ platform :ios do
     # ── Resolve workspace path (relative to app checkout, not action dir) ──
     ws_path = ENV.fetch("WORKSPACE_PATH")
     ws_path = File.join(ENV.fetch("GITHUB_WORKSPACE"), ws_path) unless ws_path.start_with?("/")
+
+    raise_dependency_deployment_targets(ws_path)
 
     # ── Build xcargs ────────────────────────────────────────────────────────
     xcargs_parts = [

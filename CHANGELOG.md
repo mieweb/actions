@@ -2,8 +2,33 @@
 
 ## Unreleased
 
+### Changed
+
+- iOS builds now default to Xcode 27.2 (iOS 27 SDK), which App Store Connect
+  requires from April 2027 (ITMS-90725). `build-ios-from-meteor.yml` (`runner`),
+  `build-mobile-from-meteor.yml` (`ios_runner`) and `build-ios-from-expo.yml`
+  default to the `xcode-27` runner image, and `xcode_path` defaults to
+  `/Applications/Xcode_27.2.app`. To keep Xcode 26, pass
+  `runner`/`ios_runner: macos-latest` and
+  `xcode_path: /Applications/Xcode_26.app`.
+- `prepare-meteor-cordova-env`, `prepare-expo-env` — when `xcode_path` is
+  missing, the fallback picks the newest stable Xcode with the same major
+  version (compared by version number, not modification time), then the newest
+  stable Xcode on the runner, and warns. It no longer assumes Xcode 26.
+
+### Added
+
+- `build-ios-from-expo.yml` — `runner` input (was hard-coded `macos-latest`).
+
 ### Fixed
 
+- `sign-archive-upload-ios` — archiving on Xcode 27 no longer fails with
+  "The iOS deployment target 'IPHONEOS_DEPLOYMENT_TARGET' is set to 12.0, but
+  the range of supported deployment target versions is 15.0 to 27.2.x". Xcode
+  27 rejects targets below iOS 15, and dependencies still declare older ones:
+  pods (Firebase, GoogleSignIn, AppAuth, … at 9.0–13.0) and Cordova's
+  CordovaLib subproject (11.0). Before `gym`, every target in the workspace and
+  its subprojects below the app's lowest deployment target is raised to it.
 - `sign-archive-upload-ios` — a TestFlight upload on Xcode 27.2 no longer fails
   the job after altool reports `UPLOAD SUCCEEDED with no errors`. altool also
   prints `ERROR: … Failed to create URL for 'CDUploaderStateInfoResumeFilePath'`
