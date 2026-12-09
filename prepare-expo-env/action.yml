@@ -35,16 +35,18 @@ runs:
         # Use the requested Xcode if it exists; otherwise fall back to the
         # newest stable Xcode with the same major version, then to the newest
         # stable Xcode on the runner.
-        # Prints "<version> <path>" for each stable /Applications/Xcode_<version>.app,
-        # sorted by version. Names with letters (beta, RC, …) are skipped.
+        # Prints "<major> <minor> <patch> <path>" for each stable
+        # /Applications/Xcode_<version>.app, sorted by version. Names with
+        # letters (beta, RC, …) are skipped.
         list_stable_xcodes() {
           for app in /Applications/Xcode_*.app; do
             [ -d "$app/Contents/Developer" ] || continue
             version=$(basename "$app" .app)
             version=${version#Xcode_}
             case "$version" in ''|*[!0-9.]*) continue ;; esac
-            echo "$version $app"
-          done | sort -t. -k1,1n -k2,2n -k3,3n
+            IFS=. read -r major minor patch _ <<< "$version"
+            echo "${major:-0} ${minor:-0} ${patch:-0} $app"
+          done | sort -k1,1n -k2,2n -k3,3n
         }
 
         SELECTED=""
@@ -54,10 +56,11 @@ runs:
           echo "::warning::Requested Xcode not found at $XCODE_PATH — falling back."
           MAJOR=$(basename "$XCODE_PATH" .app | sed -nE 's/^Xcode_([0-9]+).*/\1/p')
           if [ -n "$MAJOR" ]; then
-            SELECTED=$(list_stable_xcodes | grep -E "^${MAJOR}(\.[0-9.]*)? " | tail -n 1 | cut -d' ' -f2-)
+            # awk (not grep) so zero matches doesn't abort under `bash -e -o pipefail`.
+            SELECTED=$(list_stable_xcodes | awk -v major="$MAJOR" '$1 == major' | tail -n 1 | cut -d' ' -f4-)
           fi
           if [ -z "$SELECTED" ]; then
-            SELECTED=$(list_stable_xcodes | tail -n 1 | cut -d' ' -f2-)
+            SELECTED=$(list_stable_xcodes | tail -n 1 | cut -d' ' -f4-)
             echo "::warning::No Xcode ${MAJOR:-?}.x on this runner; using $SELECTED. Set the runner to an image that ships the requested Xcode (e.g. xcode-27)."
           fi
         fi
